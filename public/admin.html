@@ -27,6 +27,12 @@
       <button type="submit" class="btn">Entra</button>
       <p id="login-error" class="error" hidden></p>
     </form>
+    <p><a href="#" id="forgot-link">Password dimenticata?</a></p>
+    <div id="forgot-box" hidden>
+      <p>La password non è salvata in questa pagina: sta solo su Render, nell'account collegato alla tua email <strong>pistacchiomagic@gmail.com</strong>. Solo chi entra in quell'account può cambiarla.</p>
+      <p>Per recuperarla o cambiarla: entra su Render con il tuo account, apri <strong>Environment</strong> e scrivi la nuova password in <strong>ADMIN_PASSWORD</strong>, poi salva. Da quel momento entri qui con la nuova password.</p>
+      <p><a class="btn secondary" href="https://dashboard.render.com/web/srv-dcg0otl6e07s73eas730/env" target="_blank" rel="noopener">Cambia password su Render</a></p>
+    </div>
   </section>
 
   <!-- Pannello admin -->
@@ -77,7 +83,11 @@
       <p id="admin-empty" class="empty" hidden>Non hai ancora aggiunto nessuna app.</p>
     </div>
 
-    <p class="center"><button id="logout-btn" class="btn secondary">Esci</button></p>
+    <p class="center">
+      <a class="btn secondary" href="https://dashboard.render.com/web/srv-dcg0otl6e07s73eas730/env" target="_blank" rel="noopener">Cambia password</a>
+      <button id="logout-btn" class="btn secondary">Esci</button>
+    </p>
+    <p class="hint center">La password si cambia su Render, in Environment → ADMIN_PASSWORD, dall'account collegato alla tua email.</p>
   </section>
 </main>
 <script src="/admin.js"></script>

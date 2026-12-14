@@ -65,6 +65,11 @@ $('login-form').addEventListener('submit', async (e) => {
   } catch (err) { showError('login-error', err.message); }
 });
 
+$('forgot-link').addEventListener('click', (e) => {
+  e.preventDefault();
+  $('forgot-box').hidden = !$('forgot-box').hidden;
+});
+
 $('logout-btn').addEventListener('click', async () => {
   await api('/api/logout', { method: 'POST' }).catch(() => {});
   location.reload();
