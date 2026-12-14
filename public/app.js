@@ -39,6 +39,13 @@ async function loadApps() {
         card.appendChild(desc);
       }
 
+      if (app.price) {
+        const price = document.createElement('p');
+        price.className = 'price';
+        price.textContent = app.price;
+        card.appendChild(price);
+      }
+
       const open = document.createElement('a');
       open.className = 'btn';
       open.href = app.url;

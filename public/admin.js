@@ -184,6 +184,7 @@ function startEdit(app) {
   $('app-name').value = app.name || '';
   $('app-url').value = app.url || '';
   $('app-description').value = app.description || '';
+  $('app-price').value = app.price || '';
   currentIcon = app.icon || '';
   if (currentIcon && !currentIcon.startsWith('/icons/')) $('app-icon-url').value = currentIcon;
   $('form-title').textContent = 'Modifica app';
@@ -203,6 +204,7 @@ $('app-form').addEventListener('submit', async (e) => {
     name: $('app-name').value,
     url: $('app-url').value,
     description: $('app-description').value,
+    price: $('app-price').value,
     icon: effectiveIcon()
   };
   try {

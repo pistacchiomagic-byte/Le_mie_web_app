@@ -12,6 +12,8 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; }
 .card { background: #1d211a; border: 1px solid #3d4a35; border-radius: 16px; padding: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
 .card h2 { margin: 12px 0 6px; font-size: 1.25rem; }
 .card .desc { color: #a9c48f; margin: 0 0 16px; line-height: 1.45; }
+
+.price { color: #93c572; font-size: 1.3rem; font-weight: 800; margin: 0 0 14px; }
 .icon { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; }
 .icon.placeholder { background: #93c572; color: #12140f; font-size: 2rem; font-weight: 700; }
 .icon.small-icon { width: 48px; height: 48px; border-radius: 12px; font-size: 1.4rem; flex: none; }
