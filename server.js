@@ -145,6 +145,7 @@ function readBody(req) {
 function cleanAppInput(body) {
   const name = String(body.name || '').trim().slice(0, 80);
   const description = String(body.description || '').trim().slice(0, 300);
+  const price = String(body.price || '').trim().slice(0, 30);
   const url = String(body.url || '').trim();
   const icon = String(body.icon || '').trim().slice(0, 1000);
   if (!name) return { error: 'Il nome dell\'app e\' obbligatorio.' };
@@ -160,7 +161,7 @@ function cleanAppInput(body) {
       if (!['http:', 'https:'].includes(iconUrl.protocol)) return { error: 'L\'indirizzo dell\'icona deve iniziare con http:// o https://' };
     }
   }
-  return { name, description, url: parsed.toString(), icon };
+  return { name, description, price, url: parsed.toString(), icon };
 }
 
 // Legge il corpo grezzo (per l'upload multipart dell'icona).
@@ -230,7 +231,7 @@ const server = http.createServer(async (req, res) => {
   try {
     // API pubblica: elenco app
     if (req.method === 'GET' && p === '/api/apps') {
-      return sendJson(res, 200, { apps: db.apps.map(({ id, name, url, description, icon }) => ({ id, name, url, description, icon: icon || '' })) });
+      return sendJson(res, 200, { apps: db.apps.map(({ id, name, url, description, price, icon }) => ({ id, name, url, description, price: price || '', icon: icon || '' })) });
     }
 
     // Icone caricate dall'admin (file salvati in DATA_DIR/icons)
