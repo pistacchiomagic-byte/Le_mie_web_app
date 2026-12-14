@@ -1,0 +1,20 @@
+# Render Blueprint: crea un Web Service gratuito per «Le mie web app».
+# Su render.com: New -> Blueprint -> collega il repository GitHub con questa cartella.
+# ADMIN_PASSWORD NON e' scritta qui (sync: false): la imposta Pistacchio
+# a mano nella dashboard di Render, tra le variabili d'ambiente del servizio.
+services:
+  - type: web
+    name: le-mie-web-app
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_EMAIL
+        value: pistacchiomagic@gmail.com
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true

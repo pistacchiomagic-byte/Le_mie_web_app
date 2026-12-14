@@ -1,0 +1,6 @@
+node_modules/
+.env
+# Il file dati cambia a runtime quando l'admin aggiunge app:
+# non va sovrascritto da un nuovo deploy, vedi README (limite disco Render free).
+data/apps.json
+data/icons/
