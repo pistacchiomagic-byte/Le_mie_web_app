@@ -1,0 +1,43 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f6f3ec; color: #232323; }
+a { color: #6b21a8; }
+.hero { text-align: center; padding: 40px 18px 10px; }
+.logo { width: 150px; max-width: 55vw; height: auto; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.18); margin-bottom: 16px; }
+.hero.small { padding-top: 28px; }
+.hero h1 { margin: 0 0 8px; font-size: 2.2rem; }
+.subtitle { margin: 0; font-size: 1.1rem; font-weight: 600; color: #6b21a8; line-height: 1.45; }
+.tagline { color: #555; }
+main { max-width: 860px; margin: 0 auto; padding: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.card { background: #fff; border: 1px solid #e5ddcb; border-radius: 16px; padding: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+.card h2 { margin: 12px 0 6px; font-size: 1.25rem; }
+.card .desc { color: #555; margin: 0 0 16px; line-height: 1.45; }
+.icon { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; }
+.icon.placeholder { background: #6b21a8; color: #fff; font-size: 2rem; font-weight: 700; }
+.icon.small-icon { width: 48px; height: 48px; border-radius: 12px; font-size: 1.4rem; flex: none; }
+.btn { display: inline-block; background: #6b21a8; color: #fff; border: none; border-radius: 999px; padding: 11px 26px; font-size: 1rem; font-weight: 600; cursor: pointer; text-decoration: none; }
+.btn.secondary { background: #ece7da; color: #232323; }
+.btn.danger { background: #b3261e; }
+.empty, .center { text-align: center; color: #555; }
+.error { color: #b3261e; text-align: center; }
+.ok { color: #146c2e; text-align: center; }
+footer { text-align: center; color: #777; padding: 28px 16px 36px; }
+.admin-link { font-size: .9rem; }
+.whatsapp-icon { display: inline-flex; line-height: 0; }
+.whatsapp-icon svg { display: block; }
+.panel { background: #fff; border: 1px solid #e5ddcb; border-radius: 16px; padding: 20px; margin-bottom: 18px; }
+.panel h2 { margin-top: 0; }
+label { display: block; margin-bottom: 14px; font-weight: 600; }
+input[type="text"], input[type="url"], input[type="email"], input[type="password"], textarea { display: block; width: 100%; margin-top: 6px; padding: 11px; border: 1px solid #c9c2ae; border-radius: 10px; font-size: 1rem; font-weight: 400; background: #fff; }
+fieldset.icon-field { border: 1px solid #e5ddcb; border-radius: 12px; margin: 4px 0 16px; padding: 14px; }
+fieldset.icon-field legend { font-weight: 700; padding: 0 6px; }
+.icon-row { display: flex; gap: 16px; align-items: flex-start; }
+.icon-controls { flex: 1; }
+.icon-controls label { font-weight: 600; }
+.file-label input[type="file"] { display: block; margin-top: 8px; font-weight: 400; }
+.hint { color: #777; font-size: .88rem; margin: 4px 0 12px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eee5cf; }
+.admin-row:last-child { border-bottom: none; }
+.admin-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .icon-row { flex-direction: column; } .hero h1 { font-size: 1.8rem; } }

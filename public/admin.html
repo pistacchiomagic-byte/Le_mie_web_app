@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Area riservata — Le mie web app</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="hero small">
+  <h1>Area riservata</h1>
+  <p class="subtitle">Le mie web app</p>
+  <p class="tagline"><a href="/">← Torna alla pagina pubblica</a></p>
+</header>
+<main>
+  <!-- Login -->
+  <section id="login-box" class="panel" hidden>
+    <h2>Accesso</h2>
+    <p>Solo per Pistacchio: con email e password puoi aggiungere e modificare le app.</p>
+    <form id="login-form">
+      <label>Email
+        <input type="email" id="login-email" autocomplete="username" required>
+      </label>
+      <label>Password
+        <input type="password" id="login-password" autocomplete="current-password" required>
+      </label>
+      <button type="submit" class="btn">Entra</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+  </section>
+
+  <!-- Pannello admin -->
+  <section id="admin-box" hidden>
+    <div class="panel">
+      <h2 id="form-title">Aggiungi una nuova app</h2>
+      <form id="app-form">
+        <input type="hidden" id="app-id">
+        <label>Nome dell'app *
+          <input type="text" id="app-name" maxlength="80" required placeholder="Es. Tracker Roulette">
+        </label>
+        <label>Link dell'app *
+          <input type="url" id="app-url" required placeholder="https://…">
+        </label>
+        <label>Descrizione
+          <textarea id="app-description" maxlength="300" rows="3" placeholder="Due righe per spiegare cosa fa questa app"></textarea>
+        </label>
+
+        <fieldset class="icon-field">
+          <legend>Icona dell'app</legend>
+          <div class="icon-row">
+            <div id="icon-preview" class="icon placeholder" aria-hidden="true">?</div>
+            <div class="icon-controls">
+              <label class="file-label">Carica un'immagine dal telefono o dal computer
+                <input type="file" id="app-icon-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon">
+              </label>
+              <p class="hint">PNG, JPG, WebP, GIF, SVG o ICO, massimo 2 MB.</p>
+              <label>Oppure indirizzo web dell'icona
+                <input type="url" id="app-icon-url" placeholder="https://…/icona.png">
+              </label>
+              <button type="button" id="icon-remove" class="btn secondary" hidden>Togli icona</button>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="row">
+          <button type="submit" class="btn" id="save-btn">Salva app</button>
+          <button type="button" class="btn secondary" id="cancel-edit" hidden>Annulla modifica</button>
+        </div>
+        <p id="form-error" class="error" hidden></p>
+        <p id="form-ok" class="ok" hidden></p>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Le tue app</h2>
+      <div id="admin-apps"></div>
+      <p id="admin-empty" class="empty" hidden>Non hai ancora aggiunto nessuna app.</p>
+    </div>
+
+    <p class="center"><button id="logout-btn" class="btn secondary">Esci</button></p>
+  </section>
+</main>
+<script src="/admin.js"></script>
+</body>
+</html>
