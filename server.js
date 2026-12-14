@@ -23,7 +23,10 @@ const ICONS_DIR = path.join(DATA_DIR, 'icons');
 const ICON_MAX_BYTES = 2 * 1024 * 1024; // icona: max 2 MB
 const ICON_TYPES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg', 'image/x-icon': '.ico' };
 
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+// Email admin: quella impostata su Render; se manca, usa comunque
+// l'email del proprietario (pubblica, e' nei contatti della pagina),
+// cosi' l'accesso dipende solo dalla password.
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'pistacchiomagic@gmail.com').trim().toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 // Segreto per firmare il cookie di sessione. Su Render viene generato da
 // render.yaml (SESSION_SECRET); in locale, se manca, se ne crea uno casuale
