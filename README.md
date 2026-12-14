@@ -35,20 +35,43 @@ Il server le legge dalle variabili d'ambiente:
   modo sicuro (hash + confronto a tempo costante) e dopo 5 tentativi
   sbagliati il login si blocca per 10 minuti.
 
-## Dati
+## Dati e persistenza (GitHub)
 
-Le app sono salvate sul server in `data/apps.json` (file JSON, niente
-database esterno) e le icone caricate in `data/icons/`. La cartella si può
-cambiare con la variabile `DATA_DIR`.
+⚠️ Sul piano gratuito di Render il disco **non è persistente**: a ogni
+riavvio/deploy `data/apps.json` e le icone su disco sparivano (successo
+due volte il 2026-12-14). Soluzione definitiva e gratuita, scelta da
+Pistacchio: **GitHub è l'archivio principale**.
 
-⚠️ **Attenzione, come per gli altri progetti di Pistacchio:** sul piano
-gratuito di Render il disco **non è garantito persistente**: a un riavvio o
-a un nuovo deploy le app aggiunte e le icone caricate potrebbero resettarsi
-e tornare all'app di esempio. Per non perderle serve un disco persistente
-(piano a pagamento) o un database/archivio esterno.
+Come funziona:
 
-All'avvio, se non ci sono dati, viene creata una sola app di esempio
-(Uniamoci), modificabile ed eliminabile dall'area admin.
+- Le app stanno in `data/apps.json`; le icone caricate **non sono più
+  file su disco**: il pannello le riduce a max 256px e il server le
+  salva **dentro** `apps.json` come data URI (`data:image/...;base64`),
+  così elenco, prezzi e icone viaggiano insieme.
+- All'avvio il server scarica `data/apps.json` dal branch **`dati-app`**
+  del repository `pistacchiomagic-byte/Le_mie_web_app` (se il branch
+  manca, lo crea da solo dal branch principale). Il disco locale è
+  solo una cache.
+- A ogni aggiunta/modifica/eliminazione dal pannello admin, il server
+  fa un **commit** del nuovo `apps.json` sul branch `dati-app`.
+  Branch separato apposta: i commit dei dati **non** fanno partire un
+  nuovo deploy su Render (che segue solo il branch principale).
+- Senza `GITHUB_TOKEN` il server torna al vecchio comportamento (solo
+  disco locale, non persistente) e lo segnala nei log.
+
+Cosa serve su Render (una volta sola, fa Pistacchio):
+
+1. Su GitHub: **Settings → Developer settings → Personal access tokens
+   → Fine-grained tokens → Generate new token**: repository access
+   solo `Le_mie_web_app`, permesso **Contents: Read and write**.
+2. Su Render (servizio `le-mie-web-app` → **Environment**): aggiungere
+   `GITHUB_TOKEN` con quel token. Il token non va mai in chat, nel
+   codice o nel repository: vive solo lì (`sync: false` in
+   `render.yaml`, come `ADMIN_PASSWORD`).
+3. Render si riavvia da solo al salvataggio delle variabili: da quel
+   momento i dati sono persistenti. L'app aggiunta prima del fix e
+   persa («Le mie Magic app», €9,99) va ricaricata una volta dal
+   pannello: da lì in poi non si perde più.
 
 ## Avvio in locale
 

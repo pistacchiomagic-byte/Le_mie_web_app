@@ -18,3 +18,14 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
+      # Persistenza gratuita su GitHub (vedi README): il token e'
+      # sync: false, lo crea e lo incolla Pistacchio SOLO su Render.
+      # I dati delle app vengono salvati con commit sul branch
+      # «dati-app» dello stesso repository: i riavvii/deploy di
+      # Render non possono piu' cancellarli.
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_REPO
+        value: pistacchiomagic-byte/Le_mie_web_app
+      - key: GITHUB_DATA_BRANCH
+        value: dati-app

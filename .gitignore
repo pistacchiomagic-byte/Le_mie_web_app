@@ -1,6 +1,8 @@
 node_modules/
 .env
-# Il file dati cambia a runtime quando l'admin aggiunge app:
-# non va sovrascritto da un nuovo deploy, vedi README (limite disco Render free).
+# Il file dati cambia a runtime quando l'admin aggiunge app.
+# Sul branch principale resta fuori dal repo; la copia persistente
+# vive sul branch «dati-app», scritta dal server via API GitHub
+# (GITHUB_TOKEN su Render). Vedi README, sezione Persistenza.
 data/apps.json
 data/icons/

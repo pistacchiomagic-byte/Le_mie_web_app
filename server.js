@@ -10,6 +10,25 @@
 // data/icons/ e servita da /icons/...) oppure indirizzo web di un'icona.
 // Dati salvati in data/apps.json (file JSON sul disco del server,
 // cartella modificabile con la variabile DATA_DIR).
+//
+// PERSISTENZA (fix 2026-12-14): sul piano gratuito di Render il disco
+// NON e' persistente: a ogni riavvio/deploy data/apps.json e le icone
+// sparivano. Ora, se su Render e' impostata la variabile GITHUB_TOKEN
+// (token GitHub fine-grained, solo questo repo, permesso Contents
+// Read/Write), il server sincronizza i dati sul repository GitHub
+// stesso, su un branch dati separato (default: dati-app, cosi' i commit
+// dei dati NON fanno partire un nuovo deploy, che su Render parte solo
+// dal branch principale):
+//   - all'avvio: se il branch dati non esiste lo crea dal branch
+//     principale; poi scarica data/apps.json dal branch dati e lo usa
+//     come fonte principale (il disco locale e' solo una cache);
+//   - a ogni salvataggio: riscrive il file locale e fa commit del
+//     nuovo data/apps.json sul branch dati.
+// Le icone caricate non sono piu' file sul disco: vengono ridotte lato
+// client (max 256px) e salvate DENTRO apps.json come data URI
+// (data:image/...;base64,...), cosi' viaggiano insieme all'elenco e
+// non si perdono piu'. Senza GITHUB_TOKEN il comportamento resta quello
+// vecchio (solo disco locale, NON persistente su Render free).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +52,21 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 // a ogni avvio (le sessioni si chiudono riavviando il server).
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const SESSION_MS = 1000 * 60 * 60 * 12; // sessione admin: 12 ore
+
+// ---------- Persistenza esterna gratuita su GitHub ----------
+// Il token NON e' mai scritto nel codice: vive solo nelle variabili
+// d'ambiente di Render (GITHUB_TOKEN, sync: false in render.yaml).
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
+const GITHUB_REPO = process.env.GITHUB_REPO || 'pistacchiomagic-byte/Le_mie_web_app';
+const GITHUB_DATA_BRANCH = process.env.GITHUB_DATA_BRANCH || 'dati-app';
+const GITHUB_SOURCE_BRANCH = process.env.GITHUB_SOURCE_BRANCH || 'main';
+const GITHUB_DATA_PATH = process.env.GITHUB_DATA_PATH || 'data/apps.json';
+const GITHUB_API = (process.env.GITHUB_API || 'https://api.github.com').replace(/\/+$/, '');
+const githubEnabled = () => !!GITHUB_TOKEN;
+if (!githubEnabled()) {
+  console.warn('ATTENZIONE: GITHUB_TOKEN non impostata: i dati restano SOLO sul disco locale ' +
+    'e su Render (piano gratuito) si perdono a ogni riavvio/deploy. Vedi README, sezione Persistenza.');
+}
 
 if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
   console.warn('ATTENZIONE: ADMIN_EMAIL e/o ADMIN_PASSWORD non impostate: ' +
@@ -58,18 +92,121 @@ function loadData() {
     }
   } catch (e) { console.error('Errore lettura dati:', e.message); }
   const d = defaultData();
-  saveData(d);
+  saveLocal(d); // solo locale: all'avvio la push su GitHub non e' ancora pronta
   return d;
 }
 let db = loadData();
 
-function saveData(data = db) {
+function saveLocal(data = db) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = DATA_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
     fs.renameSync(tmp, DATA_FILE);
   } catch (e) { console.error('Errore salvataggio dati:', e.message); }
+}
+
+function saveData(data = db) {
+  saveLocal(data);
+  scheduleGithubPush();
+}
+
+// ---------- Sincronizzazione GitHub (Contents API, solo moduli standard) ----------
+async function githubRequest(method, apiPath, body, raw = false) {
+  const res = await fetch(GITHUB_API + apiPath, {
+    method,
+    headers: {
+      'Authorization': 'Bearer ' + GITHUB_TOKEN,
+      'Accept': raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'le-mie-web-app-server',
+      ...(body ? { 'Content-Type': 'application/json' } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return res;
+}
+
+// Assicura che il branch dati esista: se manca, lo crea dalla testa
+// del branch principale del repository.
+async function ensureDataBranch() {
+  const ref = await githubRequest('GET', `/repos/${GITHUB_REPO}/git/ref/heads/${GITHUB_DATA_BRANCH}`);
+  if (ref.ok) return true;
+  if (ref.status !== 404) { console.error('GitHub: controllo branch dati, HTTP', ref.status); return false; }
+  const main = await githubRequest('GET', `/repos/${GITHUB_REPO}/git/ref/heads/${GITHUB_SOURCE_BRANCH}`);
+  if (!main.ok) { console.error('GitHub: branch principale non trovato, HTTP', main.status); return false; }
+  const mainJson = await main.json();
+  const created = await githubRequest('POST', `/repos/${GITHUB_REPO}/git/refs`, {
+    ref: 'refs/heads/' + GITHUB_DATA_BRANCH, sha: mainJson.object.sha
+  });
+  if (!created.ok && created.status !== 422) { console.error('GitHub: creazione branch dati fallita, HTTP', created.status); return false; }
+  console.log('GitHub: branch dati «' + GITHUB_DATA_BRANCH + '» pronto.');
+  return true;
+}
+
+// Scarica data/apps.json dal branch dati. Ritorna null se non esiste.
+async function pullFromGithub() {
+  const res = await githubRequest('GET',
+    `/repos/${GITHUB_REPO}/contents/${GITHUB_DATA_PATH}?ref=${encodeURIComponent(GITHUB_DATA_BRANCH)}`, null, true);
+  if (res.status === 404) return null;
+  if (!res.ok) { console.error('GitHub: download dati fallito, HTTP', res.status); return undefined; }
+  try {
+    const parsed = JSON.parse(await res.text());
+    if (parsed && Array.isArray(parsed.apps)) {
+      return { apps: parsed.apps.filter(a => a.id !== 'esempio-uniamoci') };
+    }
+  } catch (e) { console.error('GitHub: dati remoti non validi:', e.message); }
+  return undefined;
+}
+
+// Commit di data/apps.json sul branch dati (serializzato, con un retry
+// se lo sha e' cambiato nel frattempo).
+let pushQueue = Promise.resolve();
+let pushTimer = null;
+function scheduleGithubPush() {
+  if (!githubEnabled()) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    pushQueue = pushQueue.then(pushToGithub).catch(e => console.error('GitHub: push fallito:', e.message));
+  }, 1200);
+}
+async function pushToGithub() {
+  const content = Buffer.from(JSON.stringify(db, null, 2), 'utf8').toString('base64');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let sha;
+    const head = await githubRequest('GET',
+      `/repos/${GITHUB_REPO}/contents/${GITHUB_DATA_PATH}?ref=${encodeURIComponent(GITHUB_DATA_BRANCH)}`);
+    if (head.ok) { const j = await head.json(); sha = j.sha; }
+    else if (head.status !== 404) { console.error('GitHub: lettura sha fallita, HTTP', head.status); return; }
+    const put = await githubRequest('PUT', `/repos/${GITHUB_REPO}/contents/${GITHUB_DATA_PATH}`, {
+      message: 'Aggiorna elenco app (dal pannello admin)',
+      content, branch: GITHUB_DATA_BRANCH, ...(sha ? { sha } : {})
+    });
+    if (put.ok) { console.log('GitHub: dati salvati sul branch «' + GITHUB_DATA_BRANCH + '».'); return; }
+    if (put.status !== 409 && put.status !== 422) {
+      const t = await put.text().catch(() => '');
+      console.error('GitHub: salvataggio fallito, HTTP', put.status, t.slice(0, 200)); return;
+    }
+  }
+  console.error('GitHub: salvataggio non riuscito dopo 2 tentativi.');
+}
+
+// All'avvio: il branch dati di GitHub e' la fonte principale; il disco
+// locale (effimero su Render free) e' solo una cache.
+async function syncFromGithubAtBoot() {
+  if (!githubEnabled()) return;
+  try {
+    if (!(await ensureDataBranch())) return;
+    const remote = await pullFromGithub();
+    if (remote && Array.isArray(remote.apps)) {
+      db = remote;
+      saveLocal();
+      console.log('GitHub: caricati dati remoti (' + db.apps.length + ' app).');
+    } else if (remote === null && db.apps.length) {
+      console.log('GitHub: nessun dato remoto, carico su GitHub i dati locali.');
+      await pushToGithub();
+    }
+  } catch (e) { console.error('GitHub: sincronizzazione iniziale fallita:', e.message); }
 }
 
 const uid = () => Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
@@ -133,7 +270,7 @@ function sendJson(res, status, obj) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
-    req.on('data', c => { body += c; if (body.length > 1e6) req.destroy(); });
+    req.on('data', c => { body += c; if (body.length > 3e6) req.destroy(); });
     req.on('end', () => {
       if (!body) return resolve({});
       try { resolve(JSON.parse(body)); } catch { reject(new Error('JSON non valido')); }
@@ -147,15 +284,21 @@ function cleanAppInput(body) {
   const description = String(body.description || '').trim().slice(0, 300);
   const price = String(body.price || '').trim().slice(0, 30);
   const url = String(body.url || '').trim();
-  const icon = String(body.icon || '').trim().slice(0, 1000);
+  const icon = String(body.icon || '').trim().slice(0, 1500000);
   if (!name) return { error: 'Il nome dell\'app e\' obbligatorio.' };
   if (!url) return { error: 'Il link dell\'app e\' obbligatorio.' };
   let parsed;
   try { parsed = new URL(url); } catch { return { error: 'Link non valido: controlla che sia completo, per esempio https://…' }; }
   if (!['http:', 'https:'].includes(parsed.protocol)) return { error: 'Il link deve iniziare con http:// o https://' };
   if (icon) {
-    // Icona caricata sul server (/icons/nomefile) oppure indirizzo web esterno.
-    if (!icon.startsWith('/icons/')) {
+    // Icona incorporata (data URI, la forma persistente), vecchia icona
+    // caricata sul server (/icons/nomefile) oppure indirizzo web esterno.
+    if (icon.startsWith('data:')) {
+      if (!/^data:image\/(png|jpeg|webp|gif|svg\+xml|x-icon);base64,[a-z0-9+/=\s]+$/i.test(icon)) {
+        return { error: 'Icona incorporata non valida.' };
+      }
+      if (icon.length > 1200000) return { error: 'Icona troppo grande: usa un\'immagine piu\' piccola.' };
+    } else if (!icon.startsWith('/icons/')) {
       let iconUrl;
       try { iconUrl = new URL(icon); } catch { return { error: 'Indirizzo dell\'icona non valido.' }; }
       if (!['http:', 'https:'].includes(iconUrl.protocol)) return { error: 'L\'indirizzo dell\'icona deve iniziare con http:// o https://' };
@@ -287,19 +430,20 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/admin/apps') {
         return sendJson(res, 200, { apps: db.apps });
       }
-      // Upload icona: riceve il file immagine e lo salva sul server.
-      // Risponde con { icon: '/icons/<file>' } da salvare nell'app.
+      // Upload icona: riceve il file immagine e lo restituisce come
+      // data URI da salvare DENTRO l'app (in apps.json). Cosi' l'icona
+      // non sta sul disco effimero di Render e viene sincronizzata su
+      // GitHub insieme all'elenco. Il client riduce l'immagine a max
+      // 256px prima dell'invio; qui si accettano al massimo ~800 KB.
       if (req.method === 'POST' && p === '/api/admin/upload-icon') {
         const raw = await readRawBody(req, ICON_MAX_BYTES + 512 * 1024);
         const file = extractMultipartFile(raw, req.headers['content-type']);
         if (!file || !file.data.length) return sendJson(res, 400, { error: 'Nessuna immagine ricevuta.' });
         const ext = ICON_TYPES[file.contentType];
         if (!ext) return sendJson(res, 400, { error: 'Formato non valido: usa PNG, JPG, WebP, GIF, SVG o ICO.' });
-        if (file.data.length > ICON_MAX_BYTES) return sendJson(res, 400, { error: 'Immagine troppo grande: massimo 2 MB.' });
-        fs.mkdirSync(ICONS_DIR, { recursive: true });
-        const filename = uid() + ext;
-        fs.writeFileSync(path.join(ICONS_DIR, filename), file.data);
-        return sendJson(res, 201, { icon: '/icons/' + filename });
+        if (file.data.length > 800 * 1024) return sendJson(res, 400, { error: 'Immagine troppo grande dopo la riduzione: riprova con un\'icona piu\' piccola.' });
+        const dataUri = 'data:' + file.contentType + ';base64,' + file.data.toString('base64');
+        return sendJson(res, 201, { icon: dataUri });
       }
       if (req.method === 'POST' && p === '/api/admin/apps') {
         const clean = cleanAppInput(await readBody(req));
@@ -346,4 +490,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`Le mie web app: server in ascolto sulla porta ${PORT}`));
+server.listen(PORT, () => {
+  console.log(`Le mie web app: server in ascolto sulla porta ${PORT}`);
+  syncFromGithubAtBoot();
+});
