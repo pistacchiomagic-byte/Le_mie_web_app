@@ -23,6 +23,12 @@ services:
       # I dati delle app vengono salvati con commit sul branch
       # «dati-app» dello stesso repository: i riavvii/deploy di
       # Render non possono piu' cancellarli.
+      # Persistenza PRINCIPALE su Neon Postgres (progetto
+      # «pistacchio-apps»): la connection string e' sync: false,
+      # la incolla Pistacchio SOLO su Render. Senza DATABASE_URL
+      # l'app usa il salvataggio precedente (GitHub/disco).
+      - key: DATABASE_URL
+        sync: false
       - key: GITHUB_TOKEN
         sync: false
       - key: GITHUB_REPO

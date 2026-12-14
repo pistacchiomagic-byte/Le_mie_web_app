@@ -1,1 +1,18 @@
-{"description":"Le mie web app — Magia con gli smartphone venti punto ventisette: pagina pubblica con le app e area admin privata per aggiungerle con nome, descrizione, link e icona.","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"le-mie-web-app","scripts":{"dev":"node server.js","start":"node server.js"},"type":"commonjs","version":"1.0.0"}
+{
+  "description": "Le mie web app — Magia con gli smartphone venti punto ventisette: pagina pubblica con le app e area admin privata per aggiungerle con nome, descrizione, link e icona.",
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "main": "server.js",
+  "name": "le-mie-web-app",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "type": "commonjs",
+  "version": "1.0.0",
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

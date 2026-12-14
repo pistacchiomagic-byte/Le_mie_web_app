@@ -68,6 +68,31 @@ if (!githubEnabled()) {
     'e su Render (piano gratuito) si perdono a ogni riavvio/deploy. Vedi README, sezione Persistenza.');
 }
 
+// ---------- Persistenza Neon Postgres (DATABASE_URL) ----------
+// Se su Render e' impostata DATABASE_URL (connection string del progetto
+// Neon «pistacchio-apps», MAI scritta nel codice), l'elenco app viene
+// salvato su Neon Postgres (tabella «apps», vedi neon-db.js) e Neon e'
+// la fonte principale all'avvio. Se DATABASE_URL NON e' impostata il
+// comportamento e' ESATTAMENTE quello di prima (GitHub + disco locale):
+// il deploy di questa versione non rompe nulla prima che la variabile
+// venga impostata su Render.
+const neonDb = require('./neon-db');
+const DATABASE_URL = process.env.DATABASE_URL || '';
+let pgPool = null;
+const pgEnabled = () => !!pgPool;
+if (DATABASE_URL) {
+  try {
+    const { Pool } = require('pg');
+    const needsSsl = /sslmode=require/i.test(DATABASE_URL) || /\.neon\.tech/i.test(DATABASE_URL);
+    pgPool = new Pool({ connectionString: DATABASE_URL, ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}) });
+    pgPool.on('error', e => console.error('Neon: errore del pool Postgres:', e.message));
+    console.log('Neon: DATABASE_URL presente, persistenza Postgres attiva (tabella apps).');
+  } catch (e) {
+    console.error('Neon: impossibile inizializzare Postgres (' + e.message + '): uso GitHub/disco come prima.');
+    pgPool = null;
+  }
+}
+
 if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
   console.warn('ATTENZIONE: ADMIN_EMAIL e/o ADMIN_PASSWORD non impostate: ' +
     'l\'area admin restera\' inaccessibile finche\' non le imposti (su Render: Environment).');
@@ -109,6 +134,7 @@ function saveLocal(data = db) {
 function saveData(data = db) {
   saveLocal(data);
   scheduleGithubPush();
+  scheduleNeonPush();
 }
 
 // ---------- Sincronizzazione GitHub (Contents API, solo moduli standard) ----------
@@ -207,6 +233,46 @@ async function syncFromGithubAtBoot() {
       await pushToGithub();
     }
   } catch (e) { console.error('GitHub: sincronizzazione iniziale fallita:', e.message); }
+}
+
+// ---------- Sincronizzazione Neon Postgres ----------
+let neonPushQueue = Promise.resolve();
+let neonPushTimer = null;
+function scheduleNeonPush() {
+  if (!pgEnabled()) return;
+  clearTimeout(neonPushTimer);
+  neonPushTimer = setTimeout(() => {
+    neonPushQueue = neonPushQueue
+      .then(() => neonDb.saveApps(pgPool, db.apps))
+      .then(() => console.log('Neon: elenco app salvato (' + db.apps.length + ' app).'))
+      .catch(e => console.error('Neon: salvataggio fallito:', e.message));
+  }, 600);
+}
+
+// All'avvio, se Neon e' attivo e' lui la fonte principale.
+// Se la tabella e' ancora vuota (prima migrazione), i dati vengono
+// caricati dalla vecchia fonte (GitHub/disco) e poi scritti su Neon:
+// nessuna app gia' presente va persa nel passaggio.
+async function syncFromNeonAtBoot() {
+  if (!pgEnabled()) return false;
+  try {
+    await neonDb.createTables(pgPool);
+    const remote = await neonDb.loadApps(pgPool);
+    if (remote.length) {
+      db = { apps: remote };
+      saveLocal();
+      console.log('Neon: caricati dati da Postgres (' + db.apps.length + ' app).');
+      return true;
+    }
+    console.log('Neon: tabella apps vuota, carico i dati dalla vecchia fonte e li migro su Neon.');
+    await syncFromGithubAtBoot();
+    await neonDb.saveApps(pgPool, db.apps);
+    console.log('Neon: migrazione iniziale completata (' + db.apps.length + ' app).');
+    return true;
+  } catch (e) {
+    console.error('Neon: sincronizzazione iniziale fallita (' + e.message + '): proseguo con GitHub/disco.');
+    return false;
+  }
 }
 
 const uid = () => Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
@@ -490,7 +556,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, async () => {
   console.log(`Le mie web app: server in ascolto sulla porta ${PORT}`);
-  syncFromGithubAtBoot();
+  // Neon (se attivo) e' la fonte principale; altrimenti GitHub come prima.
+  const neonOk = await syncFromNeonAtBoot();
+  if (!neonOk) await syncFromGithubAtBoot();
 });
