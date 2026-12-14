@@ -76,6 +76,32 @@ $('logout-btn').addEventListener('click', async () => {
 });
 
 // ---------- Icona: upload e URL ----------
+// Riduce l'immagine a max 256px (canvas) prima dell'invio: l'icona viene
+// salvata dentro i dati dell'app come data URI e sincronizzata su GitHub,
+// quindi deve restare piccola. SVG/GIF/ICO o errori: file originale.
+async function downscaleIcon(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return file;
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = url;
+    });
+    const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+    if (scale >= 1 && file.size <= 100 * 1024) { URL.revokeObjectURL(url); return file; }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+    const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+    const blob = await new Promise(res => canvas.toBlob(res, type, 0.85));
+    return blob || file;
+  } catch { return file; }
+}
+
 $('app-icon-file').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -83,7 +109,7 @@ $('app-icon-file').addEventListener('change', async (e) => {
   setPreview(URL.createObjectURL(file), $('app-name').value);
   try {
     const form = new FormData();
-    form.append('icon', file);
+    form.append('icon', await downscaleIcon(file));
     const res = await fetch('/api/admin/upload-icon', { method: 'POST', body: form });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || ('Errore ' + res.status));
@@ -186,7 +212,7 @@ function startEdit(app) {
   $('app-description').value = app.description || '';
   $('app-price').value = app.price || '';
   currentIcon = app.icon || '';
-  if (currentIcon && !currentIcon.startsWith('/icons/')) $('app-icon-url').value = currentIcon;
+  if (currentIcon && !currentIcon.startsWith('/icons/') && !currentIcon.startsWith('data:')) $('app-icon-url').value = currentIcon;
   $('form-title').textContent = 'Modifica app';
   $('save-btn').textContent = 'Salva modifiche';
   $('cancel-edit').hidden = false;
