@@ -38,18 +38,8 @@ if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
 
 // ---------- Dati ----------
 function defaultData() {
-  return {
-    apps: [
-      {
-        id: 'esempio-uniamoci',
-        name: 'Uniamoci',
-        url: 'https://uniamoci-cud3.onrender.com/',
-        icon: '',
-        description: 'Gruppi d\'acquisto: piu\' siamo, meno paghiamo. App di esempio: dall\'area admin puoi modificarla o eliminarla.',
-        createdAt: new Date().toISOString()
-      }
-    ]
-  };
+  // Pagina dedicata solo alla magia: nessuna app pre-caricata.
+  return { apps: [] };
 }
 
 function loadData() {
@@ -57,7 +47,11 @@ function loadData() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     if (fs.existsSync(DATA_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-      if (parsed && Array.isArray(parsed.apps)) return { apps: parsed.apps };
+      if (parsed && Array.isArray(parsed.apps)) {
+        // Rimuove l'eventuale vecchia app di esempio «Uniamoci»:
+        // questa pagina e' solo per le app di magia.
+        return { apps: parsed.apps.filter(a => a.id !== 'esempio-uniamoci') };
+      }
     }
   } catch (e) { console.error('Errore lettura dati:', e.message); }
   const d = defaultData();
