@@ -573,7 +573,7 @@ const server = http.createServer(async (req, res) => {
         scheduleCodiciNeonPush();
         return sendJson(res, 201, { codice });
       }
-      const mc = p.match(/^\/api/admin/codici\/(.+)$/);
+      const mc = p.match(/^\/api\/admin\/codici\/(.+)$/);
       if (mc) {
         const id = decodeURIComponent(mc[1]);
         const idx = db.codici.findIndex(c => c.id === id);
