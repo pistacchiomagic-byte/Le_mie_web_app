@@ -91,9 +91,29 @@
       <div id="admin-apps"></div>
       <p id="admin-empty" class="empty" hidden>Non hai ancora aggiunto nessuna app.</p>
     </div>
-
+    <div class="panel">
+      <h2>Codici di accesso</h2>
+    <p>Schede personali: scrivi qui i codici delle tue app. Si vedono solo qui, mai nella pagina pubblica.</p>
+<form id="codice-form">
+  <input type="hidden" id="codice-id">
+  <label>Nome dell'effetto
+  <input type="text" id="codice-titolo" required maxlength="80" placeholder="Es. Tracker Roulette">
+  </label>
+<label>Codici e note
+<textarea id="codice-note" rows="5" maxlength="4000" placeholder="Codici e note dell'effetto"></textarea>
+</label>
+  <div class="row">
+    <button type="submit" class="btn" id="save-codice-btn">Salva scheda </button>
+    <button type="button" class="btn secondary" id="cancel-codice-edit" hidden>Annulla</button>
+  </div>
+  <p id="codice-form-error" class="error" hidden></p>
+  <p id="codice-form-ok" class="ok" hidden></p>
+</form>
+      <div id="admin-codici"></div>
+    </div>
     <p class="center">
       <a class="btn secondary" href="https://dashboard.render.com/web/srv-dcg0otl6e07s73eas730/env" target="_blank" rel="noopener">Cambia password</a>
+      
       <button id="logout-btn" class="btn secondary">Esci</button>
     </p>
     <p class="hint center">La password si cambia su Render, in Environment → ADMIN_PASSWORD, dall'account collegato alla tua email.</p>
