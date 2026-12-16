@@ -49,7 +49,10 @@ async function init() {
   const me = await api('/api/me').catch(() => ({ admin: false }));
   $('login-box').hidden = !!me.admin;
   $('admin-box').hidden = !me.admin;
-  if (me.admin) loadAdminApps();
+  if (me.admin) {
+    loadAdminApps();
+    loadAdminCodici();
+  }
 }
 
 $('login-form').addEventListener('submit', async (e) => {
@@ -244,4 +247,81 @@ $('app-form').addEventListener('submit', async (e) => {
   } catch (err) { showError('form-error', err.message); }
 });
 
-init();
+// ---------- Codici di accesso ----------
+async function loadAdminCodici() {
+  const box = $('admin-codici');
+  const data = await api('/api/admin/codici');
+  const codici = data.codici || [];
+  box.textContent = '';
+  for (const codice of codici) {
+    const row = document.createElement('div');
+    row.className = 'admin-row';
+    const info = document.createElement('div');
+    info.className = 'admin-info';
+    const titolo = document.createElement('strong');
+    titolo.textContent = codice.titolo;
+    info.appendChild(titolo);
+    const note = document.createElement('div');
+    note.className = 'admin-note';
+    (codice.note || '').split('\n').forEach((riga, i) => {
+      if (i > 0) note.appendChild(document.createElement('br'));
+      note.appendChild(document.createTextNode(riga));
+    });
+    info.appendChild(note);
+    row.appendChild(info);
+    const edit = document.createElement('button');
+    edit.className = 'btn secondary';
+    edit.textContent = 'Modifica';
+    edit.addEventListener('click', () => startEditCodice(codice));
+    const del = document.createElement('button');
+    del.className = 'btn danger';
+    del.textContent = 'Elimina';
+    del.addEventListener('click', async () => {
+      if (!confirm('Eliminare «' + codice.titolo + '»?')) return;
+      await api('/api/admin/codici/' + encodeURIComponent(codice.id), { method: 'DELETE' });
+      if ($('codice-id').value === codice.id) resetCodiceForm();
+      loadAdminCodici();
+    });
+    row.append(edit, del);
+    box.appendChild(row);
+  }
+}
+function resetCodiceForm() {
+  $('codice-form').reset();
+  $('codice-id').value = '';
+  $('save-codice-btn').textContent = 'Salva scheda';
+  $('cancel-codice-edit').hidden = true;
+  showError('codice-form-error', '');
+  $('codice-form-ok').hidden = true;
+}
+
+function startEditCodice(codice) {
+  resetCodiceForm();
+  $('codice-id').value = codice.id;
+  $('codice-titolo').value = codice.titolo || '';
+  $('codice-note').value = codice.note || '';
+  $('save-codice-btn').textContent = 'Salva modifiche';
+  $('cancel-codice-edit').hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$('cancel-codice-edit').addEventListener('click', resetCodiceForm);
+
+$('codice-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  showError('codice-form-error', '');
+  $('codice-form-ok').hidden = true;
+  const id = $('codice-id').value;
+  const payload = { titolo: $('codice-titolo').value, note: $('codice-note').value };
+  try {
+    if (id) await api('/api/admin/codici/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(payload) });
+    else await api('/api/admin/codici', { method: 'POST', body: JSON.stringify(payload) });
+    resetCodiceForm();
+    const ok = $('codice-form-ok');
+    ok.textContent = 'Fatto! La scheda è salvata.';
+    ok.hidden = false;
+    loadAdminCodici();
+  } catch (err) { showError('codice-form-error', err.message); }
+});
+
+
+  init();
