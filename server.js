@@ -101,7 +101,7 @@ if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
 // ---------- Dati ----------
 function defaultData() {
   // Pagina dedicata solo alla magia: nessuna app pre-caricata.
-  return { apps: [] };
+  return { apps: [], codici: [] };
 }
 
 function loadData() {
@@ -112,7 +112,7 @@ function loadData() {
       if (parsed && Array.isArray(parsed.apps)) {
         // Rimuove l'eventuale vecchia app di esempio «Uniamoci»:
         // questa pagina e' solo per le app di magia.
-        return { apps: parsed.apps.filter(a => a.id !== 'esempio-uniamoci') };
+        return { apps: parsed.apps.filter(a => a.id !== 'esempio-uniamoci'), codici: [] };
       }
     }
   } catch (e) { console.error('Errore lettura dati:', e.message); }
@@ -126,7 +126,7 @@ function saveLocal(data = db) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = DATA_FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+    fs.writeFileSync(tmp, JSON.stringify({ apps: data.apps }, null, 2));
     fs.renameSync(tmp, DATA_FILE);
   } catch (e) { console.error('Errore salvataggio dati:', e.message); }
 }
@@ -197,7 +197,7 @@ function scheduleGithubPush() {
   }, 1200);
 }
 async function pushToGithub() {
-  const content = Buffer.from(JSON.stringify(db, null, 2), 'utf8').toString('base64');
+  const content = Buffer.from(JSON.stringify({ apps: db.apps }, null, 2), 'utf8').toString('base64')
   for (let attempt = 0; attempt < 2; attempt++) {
     let sha;
     const head = await githubRequest('GET',
@@ -226,6 +226,7 @@ async function syncFromGithubAtBoot() {
     const remote = await pullFromGithub();
     if (remote && Array.isArray(remote.apps)) {
       db = remote;
+      db.codici = db.codici || [];
       saveLocal();
       console.log('GitHub: caricati dati remoti (' + db.apps.length + ' app).');
     } else if (remote === null && db.apps.length) {
@@ -248,6 +249,18 @@ function scheduleNeonPush() {
       .catch(e => console.error('Neon: salvataggio fallito:', e.message));
   }, 600);
 }
+let codiciNeonPushQueue = Promise.resolve();
+let codiciNeonPushTimer = null;
+function scheduleCodiciNeonPush() {
+  if (!pgEnabled()) return;
+  clearTimeout(codiciNeonPushTimer);
+  codiciNeonPushTimer = setTimeout(() => {
+    codiciNeonPushQueue = codiciNeonPushQueue
+    .then(() => neonDb.saveCodici(pgPool, db.codici))
+    .then(() => console.log('Neon: elenco codici salvato (' + db.codici.length + ' schede).'))
+    .catch(e => console.error('Neon: salvataggio codici fallito:', e.message));
+  }, 600);
+}
 
 // All'avvio, se Neon e' attivo e' lui la fonte principale.
 // Se la tabella e' ancora vuota (prima migrazione), i dati vengono
@@ -259,13 +272,14 @@ async function syncFromNeonAtBoot() {
     await neonDb.createTables(pgPool);
     const remote = await neonDb.loadApps(pgPool);
     if (remote.length) {
-      db = { apps: remote };
+      db = { apps: remote, codici: await neonDb.loadCodici(pgPool) };
       saveLocal();
       console.log('Neon: caricati dati da Postgres (' + db.apps.length + ' app).');
       return true;
     }
     console.log('Neon: tabella apps vuota, carico i dati dalla vecchia fonte e li migro su Neon.');
     await syncFromGithubAtBoot();
+    db.codici = await neonDb.loadCodici(pgPool);
     await neonDb.saveApps(pgPool, db.apps);
     console.log('Neon: migrazione iniziale completata (' + db.apps.length + ' app).');
     return true;
@@ -371,6 +385,12 @@ function cleanAppInput(body) {
     }
   }
   return { name, description, price, url: parsed.toString(), icon };
+}
+function cleanCodiceInput(body) {
+  const titolo = String(body.titolo || '').trim().slice(0, 80);
+  const note = String(body.note || '').trim().slice(0, 4000);
+  if (!titolo) return { error: 'Il nome dell\'effetto è obbligatorio.' };
+  return { titolo, note };
 }
 
 // Legge il corpo grezzo (per l'upload multipart dell'icona).
@@ -541,6 +561,37 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 200, { ok: true });
         }
       }
+
+      if (req.method === 'GET' && p === '/api/admin/codici') {
+        return sendJson(res, 200, { codici: db.codici });
+      }
+      if (req.method === 'POST' && p === '/api/admin/codici') {
+        const clean = cleanCodiceInput(await readBody(req));
+        if (clean.error) return sendJson(res, 400, { error: clean.error });
+        const codice = { id: uid(), ...clean, createdAt: new Date().toISOString() };
+        db.codici.push(codice);
+        scheduleCodiciNeonPush();
+        return sendJson(res, 201, { codice });
+      }
+      const mc = p.match(/^\/api/admin/codici\/(.+)$/);
+      if (mc) {
+        const id = decodeURIComponent(mc[1]);
+        const idx = db.codici.findIndex(c => c.id === id);
+        if (idx === -1) return sendJson(res, 404, { error: 'Scheda non trovata.' });
+        if (req.method === 'PUT') {
+          const clean = cleanCodiceInput(await readBody(req));
+          if (clean.error) return sendJson(res, 400, { error: clean.error });
+          db.codici[idx] = { ...db.codici[idx], ...clean };
+          scheduleCodiciNeonPush();
+          return sendJson(res, 200, { codice: db.codici[idx] });
+        }
+        if (req.method === 'DELETE') {
+          db.codici.splice(idx, 1);
+          scheduleCodiciNeonPush();
+          return sendJson(res, 200, { ok: true });
+        }
+      }
+      
       return sendJson(res, 404, { error: 'Risorsa non trovata.' });
     }
 
