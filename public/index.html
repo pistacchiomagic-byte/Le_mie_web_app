@@ -37,5 +37,28 @@
   <p><a class="admin-link" href="/admin">Area riservata</a></p>
 </footer>
 <script src="/app.js"></script>
+<script>
+  /* Controllo versione: se il server annuncia una versione piu' nuova,
+     la pagina si ricarica da sola con quella nuova (le copie salvate in
+     Home non restano indietro). */
+  window.__appsVersion = 1;
+  try {
+    fetch("/version.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && typeof j.v === "number" && j.v !== window.__appsVersion) {
+        var u = new URL(location.href);
+        u.searchParams.set("v", String(j.v));
+        location.replace(u.toString());
+      }
+    }).catch(function () {});
+  } catch (e) {}
+  setTimeout(function () {
+    if (typeof loadApps !== "function") {
+      var d = document.createElement("div");
+      d.setAttribute("style", "position:fixed;inset:0;background:#12140f;color:#e8f0e4;display:flex;align-items:center;justify-content:center;z-index:9999;padding:24px;text-align:center;font-family:sans-serif;");
+      d.innerHTML = '<button type="button" style="background:#a4c639;color:#101408;border:0;border-radius:10px;padding:14px 20px;font-size:16px;font-weight:700;" onclick="(function(){var u=new URL(location.href);u.searchParams.set(\'v\',Date.now());location.replace(u.toString());})()">La pagina non si \u00e8 caricata bene.<br/>Tocca per ricaricare</button>';
+      document.body.appendChild(d);
+    }
+  }, 4000);
+</script>
 </body>
 </html>
