@@ -43,3 +43,11 @@ fieldset.icon-field legend { font-weight: 700; padding: 0 6px; }
 .admin-row:last-child { border-bottom: none; }
 .admin-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .icon-row { flex-direction: column; } .hero h1 { font-size: 1.8rem; } }
+
+.siti { max-width: 860px; margin: 6px auto 0; padding: 26px 16px 6px; border-top: 2px solid #3d4a35; text-align: center; }
+.siti-title { margin: 0 0 16px; font-size: 1.4rem; color: #b7dc9a; }
+.siti-btns { display: flex; flex-direction: column; gap: 12px; max-width: 520px; margin: 0 auto; }
+.sito-btn { display: flex; align-items: center; gap: 14px; background: #232a1e; border: 1px solid #93c572; border-radius: 999px; padding: 10px 18px; text-decoration: none; color: #b7dc9a; text-align: left; }
+.sito-btn img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
+.sito-name { display: block; font-weight: 700; font-size: 1.05rem; }
+.sito-url { display: block; color: #8fa87e; font-size: .9rem; }
