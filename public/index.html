@@ -73,20 +73,5 @@
     }
   }, 4000);
 </script>
-<script>
-  /* Contatore visite centralizzato (dashboard personale di Pistacchio):
-     una segnalazione per sessione verso GetMagicLink. */
-  try {
-    if (!sessionStorage.getItem('mlw_visit')) {
-      sessionStorage.setItem('mlw_visit', '1');
-      fetch('https://www.getmagiclink.com/api/contatori', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ site: 'lemiewebapp' }),
-        keepalive: true
-      }).catch(function () {});
-    }
-  } catch (e) {}
-</script>
 </body>
 </html>
