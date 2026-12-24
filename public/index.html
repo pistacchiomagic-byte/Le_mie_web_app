@@ -73,5 +73,20 @@
     }
   }, 4000);
 </script>
+  <script>
+    (function () {
+      try {
+        if (!sessionStorage.getItem('mlw_visit')) {
+          sessionStorage.setItem('mlw_visit', '1');
+          fetch('https://contatori.vercel.app/api/contatori', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ site: 'lemiewebapp' }),
+            keepalive: true
+          }).catch(function () {});
+        }
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>
