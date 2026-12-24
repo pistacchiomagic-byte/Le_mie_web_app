@@ -79,7 +79,7 @@
   try {
     if (!sessionStorage.getItem('mlw_visit')) {
       sessionStorage.setItem('mlw_visit', '1');
-      fetch('https://getmagiclink.com/api/visit-central', {
+      fetch('https://getmagiclink.com/api/contatori', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ site: 'lemiewebapp' }),
